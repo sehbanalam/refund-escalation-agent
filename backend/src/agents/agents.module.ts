@@ -5,6 +5,8 @@ import { IntentClassifierService } from './intent-classifier.service';
 import { PolicyEscalationAgentService } from './policy-escalation-agent.service';
 import { ActionExecutorService } from './action-executor.service';
 import { EscalationController } from './escalation.controller';
+import { ChatService } from './chat.service';
+import { ChatSessionsService } from './chat-sessions.service';
 
 @Module({
   imports: [OrdersModule, RagModule],
@@ -13,6 +15,8 @@ import { EscalationController } from './escalation.controller';
     IntentClassifierService,
     PolicyEscalationAgentService,
     ActionExecutorService,
+    ChatSessionsService,
+    ChatService,
   ],
   exports: [
     IntentClassifierService,

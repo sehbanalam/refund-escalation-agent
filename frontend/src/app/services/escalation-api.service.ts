@@ -4,6 +4,9 @@ import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
   AuditLogRow,
+  ChatRequest,
+  ChatSessionSnapshot,
+  ChatTurnResult,
   EscalationEvaluationResult,
   EvaluateRequest,
   OrderRecord,
@@ -19,6 +22,14 @@ export class EscalationApiService {
       `${this.baseUrl}/escalation/evaluate`,
       payload,
     );
+  }
+
+  chat(payload: ChatRequest): Observable<ChatTurnResult> {
+    return this.http.post<ChatTurnResult>(`${this.baseUrl}/escalation/chat`, payload);
+  }
+
+  getSession(sessionId: string): Observable<ChatSessionSnapshot> {
+    return this.http.get<ChatSessionSnapshot>(`${this.baseUrl}/escalation/chat/${sessionId}`);
   }
 
   getOrders(): Observable<OrderRecord[]> {

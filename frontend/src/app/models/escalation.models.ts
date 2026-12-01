@@ -10,7 +10,11 @@ export type Sentiment = 'calm' | 'frustrated' | 'angry' | 'abusive_or_hostile';
 export type Urgency = 'low' | 'medium' | 'high';
 
 export type DecisionType =
-  'approve_refund' | 'partial_refund_or_exchange' | 'deny_refund' | 'escalate_to_human';
+  | 'needs_more_info'
+  | 'approve_refund'
+  | 'partial_refund_or_exchange'
+  | 'deny_refund'
+  | 'escalate_to_human';
 
 export interface IntentClassification {
   intent: Intent;
@@ -49,7 +53,7 @@ export interface PolicyDecision {
 }
 
 export interface ExecutedActionSummary {
-  logId: string;
+  logId: string | null;
   actionTaken: string;
   updatedOrderStatus: string | null;
   createdAt: string;
@@ -84,4 +88,33 @@ export interface AuditLogRow {
   customer_reply: string;
   action_taken: string;
   created_at: string;
+}
+
+export type SessionStatus = 'OPEN' | 'RESOLVED' | 'ESCALATED';
+
+export interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: string;
+  decisionTag?: DecisionType;
+  orderId?: string | null;
+}
+
+export interface ChatRequest {
+  sessionId?: string;
+  message: string;
+  orderId?: string;
+}
+
+export interface ChatTurnResult extends EscalationEvaluationResult {
+  sessionId: string;
+  sessionStatus: SessionStatus;
+  messages: ChatMessage[];
+}
+
+export interface ChatSessionSnapshot {
+  sessionId: string;
+  sessionStatus: SessionStatus;
+  orderId: string | null;
+  messages: ChatMessage[];
 }

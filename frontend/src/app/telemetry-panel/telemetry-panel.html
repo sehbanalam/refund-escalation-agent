@@ -1,0 +1,122 @@
+<div class="telemetry">
+  @if (referenceError(); as message) {
+    <div class="alert" role="alert">{{ message }}</div>
+  }
+
+  <section class="card" aria-labelledby="pipeline-heading">
+    <h2 id="pipeline-heading">Agent pipeline</h2>
+    <ol class="stepper">
+      @for (step of steps(); track step.label) {
+        <li [class]="'step step--' + step.state">
+          <span class="step__dot">{{ $index + 1 }}</span>
+          <div>
+            <strong>{{ step.label }}</strong>
+            <small>{{ step.detail }}</small>
+          </div>
+        </li>
+      }
+    </ol>
+  </section>
+
+  <section class="card" aria-labelledby="turn-heading">
+    <h2 id="turn-heading">Latest turn telemetry</h2>
+
+    @if (turn(); as latest) {
+      <div class="badges">
+        <span class="badge badge--info">Intent: {{ formatLabel(latest.classification.intent) }}</span>
+        <span class="badge badge--neutral">Sentiment: {{ formatLabel(latest.classification.sentiment) }}</span>
+        <span class="badge badge--neutral">Urgency: {{ formatLabel(latest.classification.urgency) }}</span>
+        <span class="badge badge--neutral">Order: {{ latest.classification.orderId ?? 'none' }}</span>
+      </div>
+
+      <h3>Matched order</h3>
+      @if (latest.order; as order) {
+        <dl class="facts">
+          <div><dt>Order</dt><dd>{{ order.orderId }}</dd></div>
+          <div><dt>Item</dt><dd>{{ order.itemName ?? '—' }}</dd></div>
+          <div><dt>Category</dt><dd>{{ formatLabel(order.category) }}</dd></div>
+          <div><dt>Amount</dt><dd>{{ formatInr(order.amountInr) }}</dd></div>
+          <div>
+            <dt>Status</dt>
+            <dd><span [class]="badgeClass(order.status)">{{ formatLabel(order.status) }}</span></dd>
+          </div>
+          <div><dt>Prior refunds</dt><dd>{{ order.priorRefundsCount }}</dd></div>
+        </dl>
+      } @else {
+        <p class="muted">No matching order record.</p>
+      }
+
+      <h3>Decision &amp; reasoning</h3>
+      <div class="decision">
+        <div class="decision__top">
+          <span [class]="badgeClass(latest.decision.decision)">{{ decisionText() }}</span>
+          @if (latest.decision.refundAmountInr !== null) {
+            <strong>{{ formatInr(latest.decision.refundAmountInr) }}</strong>
+          }
+        </div>
+        @if (latest.decision.escalationReason; as reason) {
+          <p class="decision__reason">Escalation reason: {{ reason }}</p>
+        }
+        <p>{{ latest.decision.reasoning }}</p>
+        <p class="muted">Action: {{ latest.execution.actionTaken }}</p>
+      </div>
+
+      <h3>Retrieved policy chunks (pgvector)</h3>
+      @for (policy of latest.retrievedPolicies; track policy.docName + policy.sectionTitle) {
+        <div class="chunk">
+          <div class="chunk__title">
+            <span>{{ policy.docName }} — {{ policy.sectionTitle }}</span>
+            <strong>{{ formatSimilarity(policy.similarity) }}</strong>
+          </div>
+          <div class="bar"><span [style.width.%]="policy.similarity * 100"></span></div>
+        </div>
+      } @empty {
+        <p class="muted">No policy chunks retrieved for this turn.</p>
+      }
+    } @else {
+      <p class="muted">Send a message to see classification, order lookup, retrieved policies and the decision here.</p>
+    }
+  </section>
+
+  <section class="card" aria-labelledby="db-heading">
+    <div class="card__head">
+      <h2 id="db-heading">Database state</h2>
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" [class.tab--active]="activeTab() === 'orders'" [attr.aria-selected]="activeTab() === 'orders'" (click)="selectTab('orders')">Orders</button>
+        <button type="button" role="tab" [class.tab--active]="activeTab() === 'logs'" [attr.aria-selected]="activeTab() === 'logs'" (click)="selectTab('logs')">Audit logs</button>
+      </div>
+    </div>
+
+    @if (activeTab() === 'orders') {
+      @for (order of orders(); track order.orderId) {
+        <div class="row">
+          <div class="row__main">
+            <strong>{{ order.orderId }}</strong>
+            <span class="muted">{{ order.itemName ?? 'Item details unavailable' }}</span>
+          </div>
+          <span>{{ formatInr(order.amountInr) }}</span>
+          <span [class]="badgeClass(order.status)">{{ formatLabel(order.status) }}</span>
+          <button type="button" class="button button--tiny" [disabled]="isLoading()" (click)="attachOrder.emit(order.orderId)">Attach</button>
+        </div>
+      } @empty {
+        <p class="muted">No orders available.</p>
+      }
+    } @else {
+      @for (log of logs(); track log.log_id) {
+        <div class="log">
+          <div class="log__top">
+            <strong>{{ log.order_id ?? '—' }}</strong>
+            <span class="muted">{{ formatLabel(log.intent) }}</span>
+            <span [class]="badgeClass(log.decision)">{{ formatLabel(log.decision) }}</span>
+            @if (log.refund_amount_inr !== null) {
+              <span>{{ formatInr(log.refund_amount_inr) }}</span>
+            }
+          </div>
+          <p class="muted">{{ log.action_taken }} · {{ formatDateTime(log.created_at) }}</p>
+        </div>
+      } @empty {
+        <p class="muted">No audit entries yet.</p>
+      }
+    }
+  </section>
+</div>

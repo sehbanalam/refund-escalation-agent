@@ -1,0 +1,77 @@
+<section class="chat" aria-label="Customer support chat">
+  <header class="chat__head">
+    <div class="persona">
+      <span class="avatar" aria-hidden="true">SP</span>
+      <div>
+        <h2>Support Policy Assistant</h2>
+        <p class="muted">Grounded in your return &amp; escalation policies</p>
+      </div>
+    </div>
+    <div class="chat__meta">
+      @if (linkedOrderId(); as orderId) {
+        <span class="chip">Linked: {{ orderId }}</span>
+      }
+      <span [class]="statusBadge()">{{ status() ?? 'NEW' }}</span>
+    </div>
+  </header>
+
+  <div class="thread" #thread aria-live="polite">
+    <div class="bubble bubble--assistant">
+      <p>{{ greeting }}</p>
+    </div>
+
+    @for (bubble of bubbles(); track $index) {
+      <div [class]="'bubble bubble--' + bubble.role">
+        @if (bubble.tagLabel) {
+          <span [class]="bubble.tagClass">{{ bubble.tagLabel }}</span>
+        }
+        <p>{{ bubble.content }}</p>
+        <time>{{ bubble.time }}</time>
+      </div>
+    }
+
+    @if (isLoading()) {
+      <div class="bubble bubble--assistant bubble--typing" role="status">
+        <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="muted">Agent is checking policies &amp; order data...</span>
+      </div>
+    }
+
+    @if (error(); as message) {
+      <div class="alert" role="alert">{{ message }}</div>
+    }
+  </div>
+
+  @if (messages().length === 0) {
+    <div class="starters">
+      @for (prompt of starterPrompts; track prompt) {
+        <button type="button" class="button starters__chip" (click)="sendStarter(prompt)" [disabled]="isLoading()">
+          {{ prompt }}
+        </button>
+      }
+    </div>
+  }
+
+  <form class="composer" (submit)="submit($event)">
+    <input
+      class="composer__order"
+      type="text"
+      autocomplete="off"
+      maxlength="20"
+      placeholder="Order ID"
+      aria-label="Order ID (optional)"
+      [value]="orderDraft()"
+      (input)="onOrderInput($event)"
+    />
+    <textarea
+      class="composer__text"
+      rows="2"
+      placeholder="Type your message… (Enter to send, Shift+Enter for a new line)"
+      aria-label="Message"
+      [value]="draft()"
+      (input)="onDraftInput($event)"
+      (keydown.enter)="onEnter($event)"
+    ></textarea>
+    <button type="submit" class="button button--primary" [disabled]="!canSend()">Send</button>
+  </form>
+</section>

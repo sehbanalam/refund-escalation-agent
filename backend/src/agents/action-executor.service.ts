@@ -2,10 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { DbService } from '../db/db.service';
 import { OrderRecord } from '../orders/orders.service';
 import { IntentClassification } from './intent-classifier.service';
+import { ChatMessage } from './chat-session.model';
 import { PolicyDecision } from './policy-escalation-agent.service';
 
 export interface ExecutedActionSummary {
-  logId: string;
+  logId: string | null;
   actionTaken: string;
   updatedOrderStatus: string | null;
   createdAt: string;
@@ -14,6 +15,23 @@ export interface ExecutedActionSummary {
 interface AuditLogInsertRow {
   log_id: string;
   created_at: Date | string;
+}
+
+// True when this session already executed the same terminal decision for the same order.
+export function wasAlreadyExecuted(
+  history: ChatMessage[],
+  orderId: string | null,
+  decision: PolicyDecision['decision'],
+): boolean {
+  return (
+    orderId !== null &&
+    history.some(
+      (m) =>
+        m.role === 'assistant' &&
+        m.decisionTag === decision &&
+        m.orderId === orderId,
+    )
+  );
 }
 
 @Injectable()
@@ -73,8 +91,18 @@ export class ActionExecutorService {
     classification: IntentClassification;
     order: OrderRecord | null;
     decision: PolicyDecision;
+    alreadyExecuted?: boolean;
   }): Promise<ExecutedActionSummary> {
     const { message, classification, order, decision } = params;
+
+    if (decision.decision === 'needs_more_info') {
+      return this.skipped('Awaiting customer details (no database mutation)');
+    }
+    if (params.alreadyExecuted) {
+      return this.skipped(
+        'Already executed earlier in this session (no duplicate mutation)',
+      );
+    }
 
     let updatedOrderStatus: string | null = null;
 
@@ -138,6 +166,15 @@ export class ActionExecutorService {
         row.created_at instanceof Date
           ? row.created_at.toISOString()
           : String(row.created_at),
+    };
+  }
+
+  private skipped(actionTaken: string): ExecutedActionSummary {
+    return {
+      logId: null,
+      actionTaken,
+      updatedOrderStatus: null,
+      createdAt: new Date().toISOString(),
     };
   }
 

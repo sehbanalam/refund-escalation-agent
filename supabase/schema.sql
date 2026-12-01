@@ -37,6 +37,12 @@ CREATE TABLE IF NOT EXISTS chat_sessions (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Multi-turn chatbot state (the backend also applies this on boot, so it is idempotent here).
+ALTER TABLE chat_sessions
+  ADD COLUMN IF NOT EXISTS order_id TEXT NULL,
+  ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'OPEN',
+  ADD COLUMN IF NOT EXISTS messages JSONB NOT NULL DEFAULT '[]'::jsonb;
+
 CREATE TABLE IF NOT EXISTS chat_messages (
   message_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   session_id UUID NOT NULL REFERENCES chat_sessions(session_id) ON DELETE CASCADE,
