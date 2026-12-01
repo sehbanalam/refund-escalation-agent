@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: refund-escalation-agent-api
+    runtime: node
+    rootDir: backend
+    plan: free
+    # --include=dev: Render sets NODE_ENV=production during build, which would skip @nestjs/cli and typescript.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run start:prod
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_CHAT_MODEL
+        sync: false
+      - key: GEMINI_EMBEDDING_MODEL
+        sync: false

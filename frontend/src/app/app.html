@@ -1,0 +1,346 @@
+<div class="shell">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand__mark" aria-hidden="true">₹</span>
+      <div>
+        <h1>Refund &amp; Escalation Console</h1>
+        <p>Policy-grounded decisions with live order and audit traceability</p>
+      </div>
+    </div>
+    @if (referenceError()) {
+      <span class="status status--error" role="status">{{ referenceError() }}</span>
+    } @else {
+      <span class="status" role="status">Backend connected</span>
+    }
+  </header>
+
+  <main class="workspace">
+    <section class="panel form-panel" aria-labelledby="simulator-heading">
+      <div class="panel__head">
+        <div>
+          <h2 id="simulator-heading">Support ticket simulator</h2>
+          <p>Send a customer message through the policy evaluation pipeline.</p>
+        </div>
+      </div>
+
+      <div class="scenarios">
+        <span class="scenarios__label">Quick scenarios</span>
+        <div class="scenarios__list">
+          @for (scenario of scenarios; track scenario.label) {
+            <button type="button" class="button button--chip" (click)="applyScenario(scenario)">
+              {{ scenario.label }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <form (submit)="onEvaluate($event)">
+        <div class="field">
+          <label for="order-id">Order ID <span class="field__hint">optional</span></label>
+          <input
+            id="order-id"
+            type="text"
+            autocomplete="off"
+            placeholder="ORD-1001"
+            [value]="orderId()"
+            (input)="onOrderIdInput($event)"
+          />
+        </div>
+
+        <div class="field">
+          <label for="message">Customer message</label>
+          <textarea
+            id="message"
+            rows="5"
+            placeholder="Describe the customer request…"
+            [value]="message()"
+            (input)="onMessageInput($event)"
+          ></textarea>
+        </div>
+
+        <button type="submit" class="button button--primary" [disabled]="!canSubmit()">
+          @if (isEvaluating()) {
+            <span class="spinner" aria-hidden="true"></span>
+            Evaluating…
+          } @else {
+            Evaluate Policy &amp; Escalation
+          }
+        </button>
+      </form>
+
+      @if (evaluationError(); as error) {
+        <div class="alert" role="alert">{{ error }}</div>
+      }
+    </section>
+
+    <section class="panel decision-panel" aria-labelledby="decision-heading">
+      <div class="panel__head">
+        <div>
+          <h2 id="decision-heading">Decision &amp; policy trace</h2>
+          <p>Latest evaluation outcome and grounding evidence.</p>
+        </div>
+      </div>
+
+      @if (result(); as evaluation) {
+        <div class="decision-hero">
+          <div>
+            <span class="caption">Decision</span>
+            <div [class]="decisionBadges[evaluation.decision.decision]">
+              {{ formatLabel(evaluation.decision.decision) }}
+            </div>
+          </div>
+          <div>
+            <span class="caption">Refund amount</span>
+            <strong class="decision-hero__amount">
+              {{ formatInr(evaluation.decision.refundAmountInr) }}
+            </strong>
+          </div>
+        </div>
+
+        <div class="facts">
+          <div class="fact">
+            <span>Intent</span>
+            <strong>{{ formatLabel(evaluation.classification.intent) }}</strong>
+          </div>
+          <div class="fact">
+            <span>Sentiment</span>
+            <strong>{{ formatLabel(evaluation.classification.sentiment) }}</strong>
+          </div>
+          <div class="fact">
+            <span>Urgency</span>
+            <strong>{{ formatLabel(evaluation.classification.urgency) }}</strong>
+          </div>
+          <div class="fact fact--wide">
+            <span>Classification summary</span>
+            <strong>{{ evaluation.classification.summary }}</strong>
+          </div>
+        </div>
+
+        @if (evaluation.decision.escalationReason) {
+          <div class="notice">Escalation reason: {{ evaluation.decision.escalationReason }}</div>
+        }
+
+        <div class="trace-grid">
+          <article class="trace-card">
+            <h3>Customer reply</h3>
+            <p>{{ evaluation.decision.customerReply }}</p>
+          </article>
+          <article class="trace-card">
+            <h3>Reasoning</h3>
+            <p>{{ evaluation.decision.reasoning }}</p>
+          </article>
+        </div>
+
+        <article class="trace-card">
+          <h3>Executed action</h3>
+          <p>{{ evaluation.execution.actionTaken }}</p>
+          <div class="meta">
+            <span> Status: {{ formatLabel(evaluation.execution.updatedOrderStatus) }} </span>
+            <span>Log: {{ evaluation.execution.logId }}</span>
+            <span>{{ formatDateTime(evaluation.execution.createdAt) }}</span>
+          </div>
+        </article>
+
+        <div class="trace-grid">
+          <article class="trace-card">
+            <h3>Cited policies</h3>
+            @if (evaluation.decision.citedPolicies.length > 0) {
+              <ul class="list">
+                @for (policy of evaluation.decision.citedPolicies; track policy) {
+                  <li>{{ policy }}</li>
+                }
+              </ul>
+            } @else {
+              <p class="muted">No policies cited.</p>
+            }
+          </article>
+          <article class="trace-card">
+            <h3>Retrieved policy chunks</h3>
+            @if (evaluation.retrievedPolicies.length > 0) {
+              <ul class="list">
+                @for (
+                  policy of evaluation.retrievedPolicies;
+                  track policy.docName + policy.sectionTitle
+                ) {
+                  <li>
+                    <strong>{{ policy.docName }}</strong> — {{ policy.sectionTitle }}
+                    <span class="similarity">
+                      {{ formatSimilarity(policy.similarity) }}
+                    </span>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="muted">No policy chunks retrieved.</p>
+            }
+          </article>
+        </div>
+
+        <article class="trace-card">
+          <h3>Matched order</h3>
+          @if (evaluation.order; as order) {
+            <div class="facts">
+              <div class="fact">
+                <span>Order</span>
+                <strong>{{ order.orderId }}</strong>
+              </div>
+              <div class="fact">
+                <span>Amount</span>
+                <strong>{{ formatInr(order.amountInr) }}</strong>
+              </div>
+              <div class="fact">
+                <span>Category</span>
+                <strong>{{ formatLabel(order.category) }}</strong>
+              </div>
+              <div class="fact">
+                <span>Prior refunds</span>
+                <strong>{{ order.priorRefundsCount }}</strong>
+              </div>
+              <div class="fact">
+                <span>Ordered</span>
+                <strong>{{ formatDateTime(order.orderedAt) }}</strong>
+              </div>
+              <div class="fact">
+                <span>Delivered</span>
+                <strong>{{ formatDateTime(order.deliveredAt) }}</strong>
+              </div>
+            </div>
+          } @else {
+            <p class="muted">No matching order record.</p>
+          }
+        </article>
+      } @else {
+        <div class="empty-state">
+          <span class="empty-state__icon" aria-hidden="true">◎</span>
+          <strong>No evaluation yet</strong>
+          <p>Submit a support ticket to see the decision and its policy trail.</p>
+        </div>
+      }
+    </section>
+
+    <section class="panel orders-panel" aria-labelledby="orders-heading">
+      <div class="panel__head">
+        <div>
+          <h2 id="orders-heading">Recent orders</h2>
+          <p>Live records from the backend.</p>
+        </div>
+        <button
+          type="button"
+          class="button button--ghost"
+          (click)="loadReferenceData()"
+          [disabled]="isRefreshing()"
+        >
+          {{ isRefreshing() ? 'Refreshing…' : 'Refresh Orders & Logs' }}
+        </button>
+      </div>
+
+      <div class="order-list">
+        @for (order of orders(); track order.orderId) {
+          <div class="order-row">
+            <div class="order-row__main">
+              <strong>{{ order.orderId }}</strong>
+              <span>{{ order.itemName || 'Item details unavailable' }}</span>
+            </div>
+            <span class="amount">{{ formatInr(order.amountInr) }}</span>
+            <span [class]="orderBadges[order.status]">
+              {{ formatLabel(order.status) }}
+            </span>
+            <button type="button" class="button button--tiny" (click)="useOrderId(order.orderId)">
+              Use ID
+            </button>
+          </div>
+        } @empty {
+          <p class="muted">No orders available.</p>
+        }
+      </div>
+    </section>
+
+    <section class="panel logs-panel" aria-labelledby="logs-heading">
+      <div class="panel__head">
+        <div>
+          <h2 id="logs-heading">Recent audit logs</h2>
+          <p>Persisted decisions from Supabase PostgreSQL.</p>
+        </div>
+        <span class="count">{{ logs().length }} entries</span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Created</th>
+              <th>Order</th>
+              <th>Intent</th>
+              <th>Decision</th>
+              <th>Refund</th>
+              <th>Action</th>
+              <th><span class="visually-hidden">Details</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (log of logs(); track log.log_id) {
+              <tr>
+                <td class="nowrap">{{ formatDateTime(log.created_at) }}</td>
+                <td class="nowrap">{{ log.order_id || '—' }}</td>
+                <td>{{ formatLabel(log.intent) }}</td>
+                <td>
+                  <span [class]="decisionBadges[log.decision]">
+                    {{ formatLabel(log.decision) }}
+                  </span>
+                </td>
+                <td class="nowrap">{{ formatInr(log.refund_amount_inr) }}</td>
+                <td class="action-cell">{{ log.action_taken }}</td>
+                <td>
+                  <button
+                    type="button"
+                    class="button button--tiny"
+                    [attr.aria-expanded]="expandedLogId() === log.log_id"
+                    (click)="toggleLogDetails(log.log_id)"
+                  >
+                    Details
+                  </button>
+                </td>
+              </tr>
+              @if (expandedLogId() === log.log_id) {
+                <tr class="detail-row">
+                  <td colspan="7">
+                    <div class="detail-grid">
+                      <div>
+                        <span class="caption">Customer message</span>
+                        <p>{{ log.customer_message }}</p>
+                      </div>
+                      <div>
+                        <span class="caption">Reasoning</span>
+                        <p>{{ log.reasoning }}</p>
+                      </div>
+                      <div>
+                        <span class="caption">Customer reply</span>
+                        <p>{{ log.customer_reply }}</p>
+                      </div>
+                      <div>
+                        <span class="caption">Cited policies</span>
+                        @if (log.cited_policies.length > 0) {
+                          <ul class="list">
+                            @for (policy of log.cited_policies; track policy) {
+                              <li>{{ policy }}</li>
+                            }
+                          </ul>
+                        } @else {
+                          <p class="muted">—</p>
+                        }
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              }
+            } @empty {
+              <tr>
+                <td colspan="7" class="muted">No audit entries yet.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
